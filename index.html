@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tradedjay — Signaux IA</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b111a;
+      --card: #131c29;
+      --card-hover: #1a2738;
+      --border: #223247;
+      --primary: #00c6ff;
+      --primary-grad: linear-gradient(90deg, #00c6ff 0%, #00e6a8 100%);
+      --text: #f1f5f9;
+      --muted: #8b9bb4;
+      --green: #00e676;
+      --red: #ff3d57;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 85px; }
+
+    .ticker {
+      display: flex; gap: 18px; overflow-x: auto; padding: 8px 14px;
+      background: #080d14; border-bottom: 1px solid var(--border);
+      font-size: 11px; white-space: nowrap; color: var(--muted);
+    }
+    .ticker span b { color: var(--green); }
+
+    .container { max-width: 480px; margin: 0 auto; padding: 18px 16px; }
+
+    .header-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+    .step-label { font-size: 11px; letter-spacing: 1.5px; color: var(--primary); text-transform: uppercase; font-weight: 700; }
+    .title { font-size: 24px; font-weight: 800; margin-top: 2px; }
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .btn-back {
+      background: var(--card); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 14px; border-radius: 20px; font-size: 13px; cursor: pointer;
+    }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+    }
+
+    .search-box {
+      width: 100%; background: #0d1520; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px 14px; color: var(--text); font-size: 14px; margin-bottom: 14px; outline: none;
+    }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+    .tile {
+      background: #0e1622; border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 8px; text-align: center; cursor: pointer; transition: 0.15s;
+    }
+    .tile:active, .tile.active { border-color: var(--primary); background: #14263b; }
+    .tile .flag { font-size: 20px; margin-bottom: 6px; display: block; }
+    .tile .pair-name { font-size: 12px; font-weight: 700; }
+    .tile .tf-main { font-size: 22px; font-weight: 800; }
+    .tile .tf-sub { font-size: 10px; color: var(--muted); letter-spacing: 1px; margin-top: 4px; text-transform: uppercase; }
+
+    .section-tag { font-size: 11px; color: var(--muted); letter-spacing: 1.5px; margin: 14px 0 8px; font-weight: 700; }
+
+    .pagination {
+      display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 14px; font-size: 13px; color: var(--muted);
+    }
+    .page-btn {
+      background: #0e1622; border: 1px solid var(--border); color: var(--text);
+      width: 32px; height: 32px; border-radius: 8px; cursor: pointer;
+    }
+
+    .ws-box {
+      background: linear-gradient(135deg, #12263a 0%, #0e1622 100%);
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 10px;
+    }
+    .ws-label { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+    .ws-val { font-size: 18px; font-weight: 800; color: var(--primary); margin-top: 4px; }
+
+    .btn-signal {
+      width: 100%; padding: 15px; border: none; border-radius: 12px;
+      background: var(--primary-grad); color: #05131d; font-size: 16px; font-weight: 800;
+      cursor: pointer; margin-top: 8px; box-shadow: 0 0 20px rgba(0, 198, 255, 0.25);
+    }
+    .btn-signal:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .result-card {
+      margin-top: 16px; background: #0d1520; border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; display: none;
+    }
+    .dir-badge {
+      display: inline-block; padding: 6px 14px; border-radius: 8px; font-weight: 800; font-size: 18px; margin: 8px 0;
+    }
+    .dir-call { background: rgba(0, 230, 118, 0.15); color: var(--green); border: 1px solid var(--green); }
+    .dir-put { background: rgba(255, 61, 87, 0.15); color: var(--red); border: 1px solid var(--red); }
+    .dir-wait { background: rgba(255, 193, 7, 0.15); color: #ffc107; border: 1px solid #ffc107; }
+
+    .meta-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #182334; color: var(--muted); }
+    .meta-row b { color: var(--text); }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 68px;
+      background: #0a1018; border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around; align-items: center; z-index: 50;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      font-size: 11px; color: var(--muted); cursor: pointer; background: none; border: none;
+    }
+    .nav-item.active { color: var(--primary); font-weight: 700; }
+    .nav-center {
+      width: 52px; height: 52px; border-radius: 50%; background: var(--primary-grad);
+      color: #05131d; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 900; margin-top: -22px; box-shadow: 0 0 18px rgba(0,198,255,0.45);
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="ticker">
+    <span>EUR/USD <b>LIVE</b></span>
+    <span>GBP/JPY <b>LIVE</b></span>
+    <span>USD/JPY <b>LIVE</b></span>
+    <span>AUD/CAD <b>LIVE</b></span>
+    <span>GBP/CHF <b>LIVE</b></span>
+  </div>
+
+  <!-- TAB: SIGNAUX -->
+  <div id="tab-signaux" class="container">
+
+    <!-- ÉTAPE 1 : MARCHÉ -->
+    <div id="step-1" class="hidden">
+      <div class="header-row">
+        <div>
+          <div class="step-label">ÉTAPE 1</div>
+          <div class="title">Choisir le marché</div>
+          <div class="subtitle">Sélectionnez la catégorie d'actifs</div>
+        </div>
+      </div>
+      <div class="panel grid-2">
+        <div class="tile active" onclick="selectCategory('Devises')">
+          <span class="flag">💱</span>
+          <div class="pair-name">DEVISES (FOREX)</div>
+        </div>
+        <div class="tile" onclick="selectCategory('Crypto')">
+          <span class="flag">₿</span>
+          <div class="pair-name">CRYPTO</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 2 : CHOISIR LA PAIRE -->
+    <div id="step-2">
+      <div class="header-row">
+        <div>
+          <div class="step-label">ÉTAPE 2</div>
+          <div class="title">Choisir la paire</div>
+          <div class="subtitle" id="cat-subtitle">STANDARD marché sélectionné</div>
+        </div>
+        <button class="btn-back" onclick="goStep(1)">← Retour</button>
+      </div>
+
+      <div class="panel">
+        <input type="text" id="pair-search" class="search-box" placeholder="🔍 Rechercher une paire..." oninput="renderPairs()" />
+        <div id="pairs-grid" class="grid-3"></div>
+        <div class="pagination">
+          <button class="page-btn" onclick="changePage(-1)">‹</button>
+          <span id="page-indicator">Page 1 / 3</span>
+          <button class="page-btn" onclick="changePage(1)">›</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 3 : TEMPS D'EXPIRATION -->
+    <div id="step-3" class="hidden">
+      <div class="header-row">
+        <div>
+          <div class="step-label">ÉTAPE 3</div>
+          <div class="title">Temps d'expiration</div>
+          <div class="subtitle" id="selected-pair-label">EUR/USD</div>
+        </div>
+        <button class="btn-back" onclick="goStep(2)">← Retour</button>
+      </div>
+
+      <div class="section-tag">SECONDES</div>
+      <div class="grid-3">
+        <div class="tile" onclick="selectTimeframe('15s')"><div class="tf-main">15s</div><div class="tf-sub">VIF</div></div>
+        <div class="tile" onclick="selectTimeframe('30s')"><div class="tf-main">30s</div><div class="tf-sub">SCALP</div></div>
+        <div class="tile" onclick="selectTimeframe('1m')"><div class="tf-main">1m</div><div class="tf-sub">COURT</div></div>
+      </div>
+
+      <div class="section-tag">MINUTES</div>
+      <div class="grid-3">
+        <div class="tile" onclick="selectTimeframe('1m')"><div class="tf-main">1m</div><div class="tf-sub">COURT</div></div>
+        <div class="tile" onclick="selectTimeframe('3m')"><div class="tf-main">3m</div><div class="tf-sub">COURT</div></div>
+        <div class="tile" onclick="selectTimeframe('5m')"><div class="tf-main">5m</div><div class="tf-sub">LONG</div></div>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 4 : ESPACE DE TRAVAIL -->
+    <div id="step-4" class="hidden">
+      <div class="header-row">
+        <div>
+          <div class="step-label">ÉTAPE 4</div>
+          <div class="title">Espace de travail</div>
+          <div class="subtitle" id="ws-subtitle">GBP/CHF</div>
+        </div>
+        <button class="btn-back" onclick="goStep(3)">← Retour</button>
+      </div>
+
+      <div class="panel">
+        <div class="ws-box">
+          <div class="ws-label">PAIRE</div>
+          <div class="ws-val" id="ws-pair">GBP/CHF</div>
+        </div>
+        <div class="grid-2">
+          <div class="ws-box">
+            <div class="ws-label">CATÉGORIE</div>
+            <div class="ws-val" id="ws-cat" style="font-size:15px;">Devises</div>
+          </div>
+          <div class="ws-box">
+            <div class="ws-label">TEMPS</div>
+            <div class="ws-val" id="ws-tf" style="font-size:15px;">1m</div>
+          </div>
+        </div>
+
+        <button id="btn-get-signal" class="btn-signal" onclick="requestRealSignal()">
+          Obtenir un signal ⚡
+        </button>
+
+        <div id="signal-result" class="result-card">
+          <div style="font-size:12px; color:var(--muted);">RÉSULTAT ANALYSE EN TEMPS RÉEL</div>
+          <div id="res-direction" class="dir-badge dir-call">ACHAT (CALL) ↑</div>
+          <div class="meta-row"><span>Confiance technique</span><b id="res-conf">84%</b></div>
+          <div class="meta-row"><span>Structure / Price Action</span><b id="res-setup">Bullish Engulfing + Demand</b></div>
+          <div class="meta-row"><span>Prix actuel</span><b id="res-price">1.12450</b></div>
+          <div class="meta-row"><span>Heure d'analyse</span><b id="res-time">23:35:00</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: HISTORIQUE -->
+  <div id="tab-historique" class="container hidden">
+    <div class="title" style="margin-bottom:12px;">Historique des signaux</div>
+    <div id="history-list" class="panel">
+      <div style="color:var(--muted); font-size:13px;">Aucun signal généré pour le moment.</div>
+    </div>
+  </div>
+
+  <!-- TAB: PROFIL -->
+  <div id="tab-profil" class="container hidden">
+    <div class="title" style="margin-bottom:12px;">Profil Trader</div>
+    <div class="panel">
+      <div class="meta-row"><span>Utilisateur</span><b id="tg-user">Trader Djay</b></div>
+      <div class="meta-row"><span>Moteur d'analyse</span><b>Price Action + SMC + RSI/EMA</b></div>
+      <div class="meta-row"><span>Mode</span><b>Données Réelles (Sans hasard)</b></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav">
+    <button class="nav-item" onclick="switchTab('profil')"><span>👤</span><span>Profil</span></button>
+    <button class="nav-item" onclick="switchTab('signaux')"><span>📊</span><span>Levels</span></button>
+    <button class="nav-item active" onclick="switchTab('signaux')">
+      <div class="nav-center">📶</div>
+      <span>Signaux</span>
+    </button>
+    <button class="nav-item" onclick="switchTab('historique')"><span>🕒</span><span>Historique</span></button>
+    <button class="nav-item" onclick="alert('Support Tradedjay : @tradedjay_pocket_bot')"><span>❓</span><span>Support</span></button>
+  </nav>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const user = tg.initDataUnsafe?.user;
+      if (user) {
+        document.getElementById("tg-user").innerText = user.first_name + (user.username ? ` (@${user.username})` : "");
+      }
+    }
+
+    const API_BASE_URL = window.location.origin;
+
+    const PAIRS_BY_CAT = {
+      Devises: [
+        { name: "EUR/USD", flags: "🇪🇺🇺🇸" }, { name: "USD/JPY", flags: "🇺🇸🇯🇵" }, { name: "EUR/JPY", flags: "🇪🇺🇯🇵" },
+        { name: "GBP/JPY", flags: "🇬🇧🇯🇵" }, { name: "AUD/CAD", flags: "🇦🇺🇨🇦" }, { name: "AUD/CHF", flags: "🇦🇺🇨🇭" },
+        { name: "AUD/JPY", flags: "🇦🇺🇯🇵" }, { name: "AUD/USD", flags: "🇦🇺🇺🇸" }, { name: "CAD/CHF", flags: "🇨🇦🇨🇭" },
+        { name: "CAD/JPY", flags: "🇨🇦🇯🇵" }, { name: "CHF/JPY", flags: "🇨🇭🇯🇵" }, { name: "EUR/AUD", flags: "🇪🇺🇦🇺" },
+        { name: "EUR/CAD", flags: "🇪🇺🇨🇦" }, { name: "EUR/CHF", flags: "🇪🇺🇨🇭" }, { name: "EUR/GBP", flags: "🇪🇺🇬🇧" },
+        { name: "GBP/AUD", flags: "🇬🇧🇦🇺" }, { name: "GBP/CAD", flags: "🇬🇧🇨🇦" }, { name: "GBP/CHF", flags: "🇬🇧🇨🇭" }
+      ],
+      Crypto: [
+        { name: "BTC/USD", flags: "₿🇺🇸" }, { name: "ETH/USD", flags: "Ξ🇺🇸" }, { name: "SOL/USD", flags: "◎🇺🇸" },
+        { name: "BNB/USD", flags: "🔶🇺🇸" }, { name: "XRP/USD", flags: "✕🇺🇸" }, { name: "ADA/USD", flags: "₳🇺🇸" }
+      ]
+    };
+
+    let state = {
+      category: "Devises",
+      pair: "EUR/USD",
+      timeframe: "1m",
+      page: 1,
+      history: []
+    };
+
+    function renderPairs() {
+      const query = document.getElementById("pair-search").value.toLowerCase();
+      const all = PAIRS_BY_CAT[state.category].filter(p => p.name.toLowerCase().includes(query));
+      const perPage = 9;
+      const totalPages = Math.max(1, Math.ceil(all.length / perPage));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const start = (state.page - 1) * perPage;
+      const slice = all.slice(start, start + perPage);
+
+      const grid = document.getElementById("pairs-grid");
+      grid.innerHTML = slice.map(p => `
+        <div class="tile" onclick="selectPair('${p.name}')">
+          <span class="flag">${p.flags}</span>
+          <div class="pair-name">${p.name}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("page-indicator").innerText = `Page ${state.page} / ${totalPages}`;
+    }
+
+    function changePage(delta) {
+      state.page = Math.max(1, state.page + delta);
+      renderPairs();
+    }
+
+    function selectCategory(cat) {
+      state.category = cat;
+      state.page = 1;
+      document.getElementById("cat-subtitle").innerText = `${cat.toUpperCase()} marché sélectionné`;
+      renderPairs();
+      goStep(2);
+    }
+
+    function selectPair(pair) {
+      state.pair = pair;
+      document.getElementById("selected-pair-label").innerText = pair;
+      goStep(3);
+    }
+
+    function selectTimeframe(tf) {
+      state.timeframe = tf;
+      document.getElementById("ws-subtitle").innerText = state.pair;
+      document.getElementById("ws-pair").innerText = state.pair;
+      document.getElementById("ws-cat").innerText = state.category;
+      document.getElementById("ws-tf").innerText = tf;
+      document.getElementById("signal-result").style.display = "none";
+      goStep(4);
+    }
+
+    function goStep(step) {
+      [1, 2, 3, 4].forEach(s => {
+        document.getElementById(`step-${s}`).classList.toggle("hidden", s !== step);
+      });
+    }
+
+    function switchTab(tab) {
+      ["signaux", "historique", "profil"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+      });
+    }
+
+    async function requestRealSignal() {
+      const btn = document.getElementById("btn-get-signal");
+      const card = document.getElementById("signal-result");
+      btn.disabled = true;
+      btn.innerText = "Analyse du marché en cours... ⏳";
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/signal`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pair: state.pair,
+            category: state.category,
+            timeframe: state.timeframe
+          })
+        });
+        const data = await res.json();
+
+        const badge = document.getElementById("res-direction");
+        badge.className = "dir-badge " + (
+          data.direction === "CALL" ? "dir-call" :
+          data.direction === "PUT" ? "dir-put" : "dir-wait"
+        );
+        badge.innerText =
+          data.direction === "CALL" ? "ACHAT (CALL) ↑" :
+          data.direction === "PUT" ? "VENTE (PUT) ↓" : "ATTENDRE (PAS DE SETUP)";
+
+        document.getElementById("res-conf").innerText = `${data.confidence}%`;
+        document.getElementById("res-setup").innerText = data.setup;
+        document.getElementById("res-price").innerText = data.price;
+        document.getElementById("res-time").innerText = data.timestamp;
+        card.style.display = "block";
+
+        state.history.unshift({
+          pair: state.pair,
+          tf: state.timeframe,
+          dir: data.direction,
+          setup: data.setup,
+          time: data.timestamp
+        });
+        renderHistory();
+      } catch (e) {
+        alert("Erreur de connexion au serveur d'analyse.");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Obtenir un signal ⚡";
+      }
+    }
+
+    function renderHistory() {
+      const box = document.getElementById("history-list");
+      box.innerHTML = state.history.map(h => `
+        <div class="meta-row">
+          <span><b>${h.pair}</b> (${h.tf}) — ${h.setup}</span>
+          <b style="color:${h.dir === 'CALL' ? 'var(--green)' : h.dir === 'PUT' ? 'var(--red)' : '#ffc107'}">${h.dir}</b>
+        </div>
+      `).join("");
+    }
+
+    renderPairs();
+  </script>
+</body>
+</html>
